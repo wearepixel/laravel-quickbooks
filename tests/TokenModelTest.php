@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Support\DeferrableProvider;
 use Wearepixel\QuickBooks\Client;
 use Wearepixel\QuickBooks\Providers\ClientServiceProvider;
@@ -39,7 +40,7 @@ describe('ClientServiceProvider structure', function () {
     });
 
     it('declares Client in provides array', function () {
-        $app = Mockery::mock(\Illuminate\Contracts\Foundation\Application::class);
+        $app = Mockery::mock(Application::class);
         $app->shouldIgnoreMissing();
 
         $provider = new ClientServiceProvider($app);

@@ -2,6 +2,7 @@
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use QuickBooksOnline\API\Core\OAuth\OAuth2\OAuth2AccessToken;
 use Wearepixel\QuickBooks\Stubs\TokenStub;
 use Wearepixel\QuickBooks\Stubs\User;
 use Wearepixel\QuickBooks\Token;
@@ -67,7 +68,7 @@ it('knows if refresh token expires at is greater than or equal to now it is expi
 });
 
 it('stores the oauth token parts in expected properties', function () {
-    $oauth_token_mock = Mockery::mock(QuickBooksOnline\API\Core\OAuth\OAuth2\OAuth2AccessToken::class);
+    $oauth_token_mock = Mockery::mock(OAuth2AccessToken::class);
 
     $oauth_token_mock->shouldReceive('getAccessToken')->once()->withNoArgs()->andReturn('access_token');
     $oauth_token_mock->shouldReceive('getAccessTokenExpiresAt')->once()->withNoArgs()->andReturn('2025-06-15 12:00:00');
