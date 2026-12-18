@@ -196,6 +196,34 @@ it('rebuilds the report service when the token is changed', function () {
     expect($client->getReportService()->getServiceContext()->realmId)->toBe('222');
 });
 
+it('rebuilds the report service after the data service is rebuilt', function () {
+    $token = Mockery::mock(Token::class);
+    $token->shouldReceive('getAttribute')->with('access_token')->andReturn('access_token');
+    $token->shouldReceive('getAttribute')->with('refresh_token')->andReturn('refresh_token');
+    $token->shouldReceive('getAttribute')->with('realm_id')->andReturn('111');
+    $token->shouldReceive('getAttribute')->with('hasValidRefreshToken')->andReturnFalse();
+
+    $access_token_is_valid = true;
+    $token
+        ->shouldReceive('getAttribute')
+        ->with('hasValidAccessToken')
+        ->andReturnUsing(function () use (&$access_token_is_valid) {
+            return $access_token_is_valid;
+        });
+
+    $client = new Client($this->configs, $token);
+    $first = $client->getReportService();
+
+    $access_token_is_valid = false;
+    $rebuilt = $client->getDataService();
+    $access_token_is_valid = true;
+
+    expect($client->getReportService())
+        ->not->toBe($first)
+        ->and($client->getReportService()->getServiceContext())
+        ->toBe($rebuilt->getServiceContext());
+});
+
 it('delegates hasValidAccessToken to token', function () {
     $this->token_mock
         ->shouldReceive('getAttribute')

@@ -133,6 +133,9 @@ class Client
         if (! $this->hasValidAccessToken() || ! isset($this->data_service)) {
             $this->data_service = $this->makeDataService();
 
+            // A report service holds the context of the data service it was made from
+            unset($this->report_service);
+
             $this->configureLogging();
         }
 
