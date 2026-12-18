@@ -177,6 +177,25 @@ it('clears cached data service when token is changed', function () {
     expect($second)->not->toBe($first);
 });
 
+it('rebuilds the report service when the token is changed', function () {
+    $token_for_realm = function (string $realm_id) {
+        $token = Mockery::mock(Token::class);
+        $token->shouldReceive('getAttribute')->with('hasValidAccessToken')->andReturnTrue();
+        $token->shouldReceive('getAttribute')->with('access_token')->andReturn('access_token');
+        $token->shouldReceive('getAttribute')->with('refresh_token')->andReturn('refresh_token');
+        $token->shouldReceive('getAttribute')->with('realm_id')->andReturn($realm_id);
+
+        return $token;
+    };
+
+    $client = new Client($this->configs, $token_for_realm('111'));
+    $client->getReportService();
+
+    $client->setToken($token_for_realm('222'));
+
+    expect($client->getReportService()->getServiceContext()->realmId)->toBe('222');
+});
+
 it('delegates hasValidAccessToken to token', function () {
     $this->token_mock
         ->shouldReceive('getAttribute')

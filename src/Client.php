@@ -251,8 +251,8 @@ class Client
     {
         $this->token = $token;
 
-        // The DataService is tied to a specific token, so remove it when using a new one
-        unset($this->data_service);
+        // The services are tied to a specific token, so remove them when using a new one
+        unset($this->data_service, $this->report_service);
 
         return $this;
     }
