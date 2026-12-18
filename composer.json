@@ -1,6 +1,5 @@
 {
     "name": "wearepixel/laravel-quickbooks",
-    "version": "2.0.2",
     "description": "Laravel Client for QuickBooks.",
     "keywords": [
         "quickbooks",
