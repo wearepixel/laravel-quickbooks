@@ -133,6 +133,9 @@ class Client
         if (! $this->hasValidAccessToken() || ! isset($this->data_service)) {
             $this->data_service = $this->makeDataService();
 
+            // A report service holds the context of the data service it was made from
+            unset($this->report_service);
+
             $this->configureLogging();
         }
 
@@ -251,8 +254,8 @@ class Client
     {
         $this->token = $token;
 
-        // The DataService is tied to a specific token, so remove it when using a new one
-        unset($this->data_service);
+        // The services are tied to a specific token, so remove them when using a new one
+        unset($this->data_service, $this->report_service);
 
         return $this;
     }

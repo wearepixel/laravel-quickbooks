@@ -177,6 +177,53 @@ it('clears cached data service when token is changed', function () {
     expect($second)->not->toBe($first);
 });
 
+it('rebuilds the report service when the token is changed', function () {
+    $token_for_realm = function (string $realm_id) {
+        $token = Mockery::mock(Token::class);
+        $token->shouldReceive('getAttribute')->with('hasValidAccessToken')->andReturnTrue();
+        $token->shouldReceive('getAttribute')->with('access_token')->andReturn('access_token');
+        $token->shouldReceive('getAttribute')->with('refresh_token')->andReturn('refresh_token');
+        $token->shouldReceive('getAttribute')->with('realm_id')->andReturn($realm_id);
+
+        return $token;
+    };
+
+    $client = new Client($this->configs, $token_for_realm('111'));
+    $client->getReportService();
+
+    $client->setToken($token_for_realm('222'));
+
+    expect($client->getReportService()->getServiceContext()->realmId)->toBe('222');
+});
+
+it('rebuilds the report service after the data service is rebuilt', function () {
+    $token = Mockery::mock(Token::class);
+    $token->shouldReceive('getAttribute')->with('access_token')->andReturn('access_token');
+    $token->shouldReceive('getAttribute')->with('refresh_token')->andReturn('refresh_token');
+    $token->shouldReceive('getAttribute')->with('realm_id')->andReturn('111');
+    $token->shouldReceive('getAttribute')->with('hasValidRefreshToken')->andReturnFalse();
+
+    $access_token_is_valid = true;
+    $token
+        ->shouldReceive('getAttribute')
+        ->with('hasValidAccessToken')
+        ->andReturnUsing(function () use (&$access_token_is_valid) {
+            return $access_token_is_valid;
+        });
+
+    $client = new Client($this->configs, $token);
+    $first = $client->getReportService();
+
+    $access_token_is_valid = false;
+    $rebuilt = $client->getDataService();
+    $access_token_is_valid = true;
+
+    expect($client->getReportService())
+        ->not->toBe($first)
+        ->and($client->getReportService()->getServiceContext())
+        ->toBe($rebuilt->getServiceContext());
+});
+
 it('delegates hasValidAccessToken to token', function () {
     $this->token_mock
         ->shouldReceive('getAttribute')
