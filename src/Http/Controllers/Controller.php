@@ -11,8 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as LaravelController;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Str;
 use QuickBooksOnline\API\Exception\SdkException;
 use QuickBooksOnline\API\Exception\ServiceException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Wearepixel\QuickBooks\Client as QuickBooks;
 
 /**
@@ -30,7 +32,7 @@ class Controller extends LaravelController
      * @throws SdkException
      * @throws ServiceException
      */
-    public function connect(QuickBooks $quickbooks, ViewFactory $view_factory): ViewContract|View
+    public function connect(QuickBooks $quickbooks, ViewFactory $view_factory, Request $request): ViewContract|View
     {
         // Give view to remove token if user already linked account
         if ($quickbooks->hasValidRefreshToken()) {
@@ -39,10 +41,14 @@ class Controller extends LaravelController
                 ->with('company', $quickbooks->getDataService()->getCompanyInfo());
         }
 
+        $state = Str::random(40);
+
+        $request->session()->put(QuickBooks::OAUTH_STATE_SESSION_KEY, $state);
+
         // Give view to link account
         return $view_factory
             ->make('quickbooks::connect')
-            ->with('authorization_uri', $quickbooks->authorizationUri());
+            ->with('authorization_uri', $quickbooks->authorizationUri($state));
     }
 
     /**
@@ -77,6 +83,14 @@ class Controller extends LaravelController
         QuickBooks $quickbooks,
         UrlGenerator $url_generator,
     ): RedirectResponse {
+        $expected_state = $request->session()->pull(QuickBooks::OAUTH_STATE_SESSION_KEY);
+        $state = $request->get('state');
+
+        // Without this, a link to this route could attach someone else's QuickBooks company to the user
+        if (! is_string($expected_state) || ! is_string($state) || ! hash_equals($expected_state, $state)) {
+            throw new AccessDeniedHttpException('The QuickBooks authorization could not be verified.');
+        }
+
         // TODO: Deal with exceptions
         $quickbooks->exchangeCodeForToken($request->get('code'), $request->get('realmId'));
 

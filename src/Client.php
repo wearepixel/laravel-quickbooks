@@ -14,6 +14,11 @@ use QuickBooksOnline\API\ReportService\ReportService;
 class Client
 {
     /**
+     * Session key holding the state sent to QuickBooks, checked when it redirects back
+     */
+    public const OAUTH_STATE_SESSION_KEY = 'quickbooks.oauth_state';
+
+    /**
      * The configs to set up a DataService
      *
      * @var array
@@ -54,14 +59,18 @@ class Client
     /**
      * Build URI to request authorization
      *
+     * Without a state the SDK sends a short one of its own, which the callback will not accept.
+     *
      * @throws SdkException
      * @throws ServiceException
      */
-    public function authorizationUri(): string
+    public function authorizationUri(?string $state = null): string
     {
-        return $this->getDataService()
-            ->getOAuth2LoginHelper()
-            ->getAuthorizationCodeURL();
+        $data_service = $state === null
+            ? $this->getDataService()
+            : DataService::Configure(array_merge($this->parseDataConfigs(), ['state' => $state]));
+
+        return $data_service->getOAuth2LoginHelper()->getAuthorizationCodeURL();
     }
 
     /**

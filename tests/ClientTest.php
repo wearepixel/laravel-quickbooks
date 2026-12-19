@@ -127,6 +127,12 @@ it('returns a data service with refreshed token when access token expired but re
     $this->client->getDataService();
 })->throws(ServiceException::class);
 
+it('puts the given state in the authorization uri', function () {
+    parse_str((string) parse_url($this->client->authorizationUri('expected-state'), PHP_URL_QUERY), $query);
+
+    expect($query['state'])->toBe('expected-state');
+});
+
 it('returns a report service using the data service')
     ->skip('Once we figure out how to test around the static DataService::Configure');
 
