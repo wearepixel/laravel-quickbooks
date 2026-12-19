@@ -1,39 +1,25 @@
-# Laravel QuickBooks Client
+[![Laravel QuickBooks](.github/banner.png)](https://wearepixel.com.au/docs/laravel-quickbooks)
 
-[![Latest Stable Version](https://img.shields.io/packagist/v/wearepixel/laravel-quickbooks.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/wearepixel/laravel-quickbooks.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
+[![PHP Version](https://img.shields.io/packagist/php-v/wearepixel/laravel-quickbooks.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
 [![Total Downloads](https://img.shields.io/packagist/dt/wearepixel/laravel-quickbooks.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
 [![License](https://img.shields.io/packagist/l/wearepixel/laravel-quickbooks.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
-[![PHP Version](https://img.shields.io/packagist/dependency-v/wearepixel/laravel-quickbooks/php.svg)](https://packagist.org/packages/wearepixel/laravel-quickbooks)
 
-A Laravel package wrapping the [QuickBooks PHP SDK](https://github.com/intuit/QuickBooks-V3-PHP-SDK). Provides OAuth 2.0 authentication, automatic token management, and access to the QuickBooks Online API.
+Connect a Laravel app to QuickBooks Online. The package wraps Intuit's [QuickBooks PHP SDK](https://github.com/intuit/QuickBooks-V3-PHP-SDK) and adds the OAuth 2.0 connect flow, token storage per user and access token refresh. Full documentation is at [wearepixel.com.au/docs/laravel-quickbooks](https://wearepixel.com.au/docs/laravel-quickbooks).
 
-## Compatibility
+## Requirements
 
-| Laravel | PHP  | Package |
-|---------|------|---------|
-| 12.x    | ^8.3 | ^2.0    |
-| 11.x    | ^8.3 | ^2.0    |
-| 10.x    | ^8.3 | ^1.0    |
+- PHP 8.3+
+- Laravel 10, 11 or 12
 
 ## Installation
 
-1. Install the package:
-
 ```bash
 composer require wearepixel/laravel-quickbooks
-```
-
-2. Run the migration to create the `quickbooks_tokens` table:
-
-```bash
 php artisan migrate
 ```
 
-The package uses Laravel's [auto-discovery](https://laravel.com/docs/packages#package-discovery), so no manual provider registration is needed.
-
-## Configuration
-
-### 1. Add the trait to your User model
+Add the trait to your user model:
 
 ```php
 use Wearepixel\QuickBooks\HasQuickBooksToken;
@@ -44,53 +30,30 @@ class User extends Authenticatable
 }
 ```
 
-If your User model is not `App\Models\User`, publish the config and update the `user.model` value.
-
-### 2. Set your environment variables
+Set the keys of your [Intuit Developer](https://developer.intuit.com/) app, and add `https://your-app.test/quickbooks/token` to its redirect URIs:
 
 ```bash
-QUICKBOOKS_CLIENT_ID=<your client id>
-QUICKBOOKS_CLIENT_SECRET=<your client secret>
-```
-
-Optional:
-
-```bash
-QUICKBOOKS_API_URL=<Development|Production>  # Defaults based on APP_ENV
-QUICKBOOKS_DEBUG=<true|false>                # Defaults to APP_DEBUG
-```
-
-### 3. Publish config and views (optional)
-
-```bash
-php artisan vendor:publish --tag=quickbooks-config
-php artisan vendor:publish --tag=quickbooks-views
+QUICKBOOKS_CLIENT_ID=
+QUICKBOOKS_CLIENT_SECRET=
 ```
 
 ## Usage
 
-First, direct users to `/quickbooks/connect` to authorize their QuickBooks account. Once connected, you can access the API:
+Send a logged-in user to `/quickbooks/connect` to link their QuickBooks company. After that, resolve the client and call the SDK through it:
 
 ```php
-$quickbooks = app(\Wearepixel\QuickBooks\Client::class);
+use Wearepixel\QuickBooks\Client;
 
-// Get company info
-$company = $quickbooks->getDataService()->getCompanyInfo();
-
-// Access reports
-$reportService = $quickbooks->getReportService();
+$company = app(Client::class)->getDataService()->getCompanyInfo();
 ```
 
-You can call any of the resources documented in the [QuickBooks PHP SDK](https://intuit.github.io/QuickBooks-V3-PHP-SDK/quickstart.html).
+Expired access tokens are refreshed for you.
 
-## Middleware
+By default any logged-in user can open the connect page. See [Connecting an Account](https://wearepixel.com.au/docs/laravel-quickbooks/v2/connecting-an-account) to restrict it, and the rest of the docs for the `quickbooks` middleware, reports, queued jobs and configuration.
 
-Protect routes that require a QuickBooks connection using the `quickbooks` middleware. Users without a valid token will be redirected to the connect page.
+## Upgrading from 1.x
 
-```php
-Route::get('quickbooks/invoices', InvoiceController::class)
-     ->middleware('quickbooks');
-```
+See the [upgrade guide](https://wearepixel.com.au/docs/laravel-quickbooks/v2/upgrade-guide).
 
 ## Testing
 
