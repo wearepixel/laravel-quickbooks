@@ -87,7 +87,7 @@ class Controller extends LaravelController
         $state = $request->get('state');
 
         // Without this, a link to this route could attach someone else's QuickBooks company to the user
-        if (! is_string($expected_state) || ! is_string($state) || ! hash_equals($expected_state, $state)) {
+        if (! is_string($expected_state) || $expected_state === '' || ! is_string($state) || ! hash_equals($expected_state, $state)) {
             throw new AccessDeniedHttpException('The QuickBooks authorization could not be verified.');
         }
 

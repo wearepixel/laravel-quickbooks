@@ -198,7 +198,7 @@ it('finishes connecting to quickbooks when given a valid token', function () {
     expect($result)->toBeInstanceOf(RedirectResponse::class);
 });
 
-it('refuses the callback and exchanges nothing when the state is wrong or missing', function (?string $stored, ?string $given) {
+it('refuses the callback and exchanges nothing when the state is wrong or missing', function (mixed $stored, mixed $given) {
     $this->quickbooks_mock->shouldNotReceive('exchangeCodeForToken');
 
     $this->request_mock->shouldReceive('get')->with('state')->andReturn($given);
@@ -225,4 +225,6 @@ it('refuses the callback and exchanges nothing when the state is wrong or missin
     'no state in the request' => ['expected-state', null],
     'no state in the session' => [null, 'attacker-state'],
     'no state on either side' => [null, null],
+    'an empty state on both sides' => ['', ''],
+    'an array state' => ['expected-state', ['expected-state']],
 ]);
