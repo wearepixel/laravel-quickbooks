@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
 use Illuminate\Session\Store;
 use QuickBooksOnline\API\DataService\DataService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Wearepixel\QuickBooks\Client as QuickBooks;
 use Wearepixel\QuickBooks\Http\Controllers\Controller;
 
@@ -59,20 +60,30 @@ it('shows view to disconnect if account linked', function () {
         ->withArgs(['company', ['name' => 'Company']])
         ->andReturnSelf();
 
-    $this->controller->connect($this->quickbooks_mock, $this->view_factory_mock);
+    $this->controller->connect($this->quickbooks_mock, $this->view_factory_mock, $this->request_mock);
 });
 
-it('shows view to connect if account not linked', function () {
+it('shows view to connect with a state it has stored in the session', function () {
     $this->quickbooks_mock
         ->shouldReceive('hasValidRefreshToken')
         ->once()
         ->withNoArgs()
         ->andReturnFalse();
 
+    $this->request_mock
+        ->shouldReceive('session')
+        ->once()
+        ->andReturn($this->session_mock);
+
+    $this->session_mock
+        ->shouldReceive('put')
+        ->once()
+        ->with(QuickBooks::OAUTH_STATE_SESSION_KEY, Mockery::capture($stored_state));
+
     $this->quickbooks_mock
         ->shouldReceive('authorizationUri')
         ->once()
-        ->withNoArgs()
+        ->with(Mockery::capture($sent_state))
         ->andReturn('http://uri');
 
     $this->view_factory_mock
@@ -87,7 +98,11 @@ it('shows view to connect if account not linked', function () {
         ->withArgs(['authorization_uri', 'http://uri'])
         ->andReturnSelf();
 
-    $this->controller->connect($this->quickbooks_mock, $this->view_factory_mock);
+    $this->controller->connect($this->quickbooks_mock, $this->view_factory_mock, $this->request_mock);
+
+    expect($stored_state)->toBeString()
+        ->and(strlen($stored_state))->toBeGreaterThanOrEqual(40)
+        ->and($sent_state)->toBe($stored_state);
 });
 
 it('disconnects from quickbooks when requested', function () {
@@ -141,9 +156,21 @@ it('finishes connecting to quickbooks when given a valid token', function () {
         ->andReturn($realmId);
 
     $this->request_mock
-        ->shouldReceive('session')
+        ->shouldReceive('get')
         ->once()
+        ->withArgs(['state'])
+        ->andReturn('expected-state');
+
+    $this->request_mock
+        ->shouldReceive('session')
+        ->twice()
         ->andReturn($this->session_mock);
+
+    $this->session_mock
+        ->shouldReceive('pull')
+        ->once()
+        ->with(QuickBooks::OAUTH_STATE_SESSION_KEY)
+        ->andReturn('expected-state');
 
     $this->session_mock
         ->shouldReceive('flash')
@@ -170,3 +197,34 @@ it('finishes connecting to quickbooks when given a valid token', function () {
 
     expect($result)->toBeInstanceOf(RedirectResponse::class);
 });
+
+it('refuses the callback and exchanges nothing when the state is wrong or missing', function (mixed $stored, mixed $given) {
+    $this->quickbooks_mock->shouldNotReceive('exchangeCodeForToken');
+
+    $this->request_mock->shouldReceive('get')->with('state')->andReturn($given);
+    $this->request_mock->shouldReceive('get')->with('code')->andReturn('code');
+    $this->request_mock->shouldReceive('get')->with('realmId')->andReturn(123);
+    $this->request_mock->shouldReceive('session')->andReturn($this->session_mock);
+
+    $this->session_mock
+        ->shouldReceive('pull')
+        ->once()
+        ->with(QuickBooks::OAUTH_STATE_SESSION_KEY)
+        ->andReturn($stored);
+
+    $this->session_mock->shouldNotReceive('flash');
+
+    expect(fn () => $this->controller->token(
+        $this->redirector_mock,
+        $this->request_mock,
+        $this->quickbooks_mock,
+        $this->url_generator_mock,
+    ))->toThrow(AccessDeniedHttpException::class);
+})->with([
+    'a different state' => ['expected-state', 'attacker-state'],
+    'no state in the request' => ['expected-state', null],
+    'no state in the session' => [null, 'attacker-state'],
+    'no state on either side' => [null, null],
+    'an empty state on both sides' => ['', ''],
+    'an array state' => ['expected-state', ['expected-state']],
+]);
